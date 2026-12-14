@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(48, 60, 48, 60)
+            setPadding(48, 130, 48, 60)
         }
 
         val title = TextView(this).apply {
@@ -203,21 +203,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun connectTunnel() {
-        val ffPackages = getInstalledFreeFirePackages()
-        if (ffPackages.isEmpty()) {
-            Toast.makeText(this, "لعبة فري فاير غير مثبتة على هذا الهاتف!", Toast.LENGTH_LONG).show()
-            return
+        val detected = getInstalledFreeFirePackages()
+        val attempts = if (detected.isNotEmpty()) {
+            listOf(detected)
+        } else {
+            listOf(
+                listOf("com.dts.freefireth", "com.dts.freefiremax"),
+                listOf("com.dts.freefireth"),
+                listOf("com.dts.freefiremax")
+            )
         }
 
-        val finalConfig = prepareFreeFireConfig(configInput.text.toString().trim(), ffPackages)
+        val raw = configInput.text.toString().trim()
         thread {
-            try {
-                val cfg = Config.parse(finalConfig.byteInputStream())
-                backend.setState(tunnel, Tunnel.State.UP, cfg)
-            } catch (e: Exception) {
-                runOnUiThread {
-                    Toast.makeText(this, "خطأ في الإعدادات: ${e.message}", Toast.LENGTH_LONG).show()
+            var lastError: Exception? = null
+            for (pkgs in attempts) {
+                try {
+                    val finalConfig = prepareFreeFireConfig(raw, pkgs)
+                    val cfg = Config.parse(finalConfig.byteInputStream())
+                    backend.setState(tunnel, Tunnel.State.UP, cfg)
+                    return@thread
+                } catch (e: Exception) {
+                    lastError = e
                 }
+            }
+            runOnUiThread {
+                Toast.makeText(this, "خطأ في الاتصال: ${lastError?.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
